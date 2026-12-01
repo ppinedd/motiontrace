@@ -1,0 +1,12 @@
+__pycache__/
+*.pyc
+outputs/
+uploads/
+.venv/
+.firebase/
+firebase-debug.log
+data/
+# 공개 저장소에서 제외 (이 컴퓨터에만 둠)
+CLAUDE.md
+.claude/
+docs/figures/

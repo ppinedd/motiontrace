@@ -1,0 +1,23 @@
+{
+  "frames": 600,
+  "size": [
+    320,
+    240
+  ],
+  "process_fps": 70.35234800371461,
+  "total_s": 13.259299999952317,
+  "frame_diff": {
+    "precision": 0.8439139361750181,
+    "recall": 0.32835679504032456,
+    "f1": 0.47276600491189363,
+    "iou": 0.30955702070575786
+  },
+  "final": {
+    "precision": 0.9222932848790958,
+    "recall": 0.9002190562319199,
+    "f1": 0.91112248877415,
+    "iou": 0.8367538867311695
+  },
+  "tracks_made": 31,
+  "user_agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/158.0.0.0 Safari/537.36"
+}

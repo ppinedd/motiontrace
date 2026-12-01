@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>MotionTrace 브라우저 버전 검증</title>
+</head>
+<body>
+<!-- 웹 버전(web/motiontrace.js)이 Python(motiontrace/pipeline.py)과 같은 결과를 내는지 확인하는 개발용 페이지 (배포 안 함)
+     tools/verify_web.py 가 띄움: highway 프레임(PNG)을 한 장씩 처리해 CDnet 정답과 F1 비교 → 결과를 POST /result 로 보냄 -->
+<pre id="log">불러오는 중…</pre>
+<canvas id="c"></canvas>
+<script src="/web/motiontrace.js"></script>
+<script>
+"use strict";
+const qp = new URLSearchParams(location.search);
+const N = Number(qp.get("frames") || 600), WARMUP = 30, base = "/data/cdnet/highway_clip";
+const log = (s) => { document.getElementById("log").textContent = s; };
+const loadImg = (src) => new Promise((ok, bad) => { const i = new Image(); i.onload = () => ok(i); i.onerror = bad; i.src = src; });
+
+async function main() {
+  const t00 = performance.now();
+  const c = document.getElementById("c"), ctx = c.getContext("2d", { willReadFrequently: true });
+  let mt = null, W = 0, H = 0, ms = 0;
+  const acc = { diff: [0, 0, 0], final: [0, 0, 0] };   // TP, FP, FN
+  for (let k = 0; k < N; k++) {
+    const img = await loadImg(`${base}/frames/${String(k + 1).padStart(4, "0")}.png`);
+    if (!mt) { W = img.width; H = img.height; c.width = W; c.height = H; mt = new MT.MotionTrace(W, H, 30); }
+    ctx.drawImage(img, 0, 0);
+    const mat = cv.imread(c);
+    const t0 = performance.now();
+    const o = mt.process(mat);
+    ms += performance.now() - t0;
+    mat.delete();
+    if (k >= WARMUP) {
+      const g = await loadImg(`${base}/gt/${String(k).padStart(4, "0")}.png`);
+      ctx.drawImage(g, 0, 0);
+      const gd = ctx.getImageData(0, 0, W, H).data;
+      for (const [key, m] of [["diff", o.diff], ["final", o.bgsub]]) {
+        const a = acc[key];
+        for (let i = 0; i < W * H; i++) {
+          const v = gd[i * 4];
+          if (v === 255) continue;                // 채점 제외
+          const p = m[i] > 0, t = v > 0;
+          if (p && t) a[0]++; else if (p) a[1]++; else if (t) a[2]++;
+        }
+      }
+    }
+    if (k % 20 === 0) log(`${k}/${N} 프레임`);
+  }
+  const score = ([tp, fp, fn]) => {
+    const pr = tp / (tp + fp + 1e-9), rc = tp / (tp + fn + 1e-9);
+    return { precision: pr, recall: rc, f1: 2 * pr * rc / (pr + rc + 1e-9), iou: tp / (tp + fp + fn + 1e-9) };
+  };
+  const res = { frames: N, size: [W, H], process_fps: N / (ms / 1000), total_s: (performance.now() - t00) / 1000,
+                frame_diff: score(acc.diff), final: score(acc.final), tracks_made: mt.trackIds.size,
+                user_agent: navigator.userAgent };
+  log(JSON.stringify(res, null, 2));
+  await fetch("/result", { method: "POST", body: JSON.stringify(res) });
+}
+
+(function wait() {
+  const c = window.cv;
+  if (c && c.Mat && c.BackgroundSubtractorMOG2) return main().catch((e) => fetch("/result", { method: "POST", body: JSON.stringify({ error: String(e) }) }));
+  if (c instanceof Promise) { c.then((m) => { window.cv = m; wait(); }); return; }
+  setTimeout(wait, 100);
+})();
+</script>
+<script async src="/web/lib/opencv.js"></script>
+</body>
+</html>

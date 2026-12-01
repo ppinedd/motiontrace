@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>MotionTrace</title>
+  <meta name="description" content="영상을 넣으면 브라우저 안에서 OpenCV로 배경을 지우고 움직이는 물체를 속도색 잔상으로 남긴다">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <!-- 한 화면 구성: 머리말+영상 고르기 / 처리 단계 ①~⑤ / 원본·결과 / 설명·잔상 / 처리 조절 -->
+  <header class="masthead">
+    <div class="brand">
+      <p class="course">컴퓨터비전응용 미니프로젝트</p>
+      <h1 class="wordmark">MotionTrace</h1>
+    </div>
+    <div class="intro">
+      <p class="lede">배경은 검게 지우고, 움직이는 물체는 자기 모양 그대로 남긴다.
+        색은 속도다. 느리면 파랑, 빠르면 빨강.</p>
+      <p class="aside-note">영상은 서버로 올라가지 않고 이 브라우저 안에서 OpenCV로 처리된다</p>
+    </div>
+    <div class="picker">
+      <label class="btn btn--strong file-btn">
+        <input id="file" type="file" accept="video/*">
+        내 영상 고르기
+      </label>
+      <p id="video-name" class="video-name">영상을 고르거나 이 창에 끌어다 놓으세요</p>
+    </div>
+  </header>
+
+  <main class="board">
+    <ol class="steps" role="list" aria-label="처리 단계 선택">
+      <li><button type="button" class="step" data-step="0" aria-pressed="false"><span class="num">1</span>프레임 차분</button></li>
+      <li><button type="button" class="step" data-step="1" aria-pressed="false"><span class="num">2</span>배경 차분</button></li>
+      <li><button type="button" class="step" data-step="2" aria-pressed="false"><span class="num">3</span>광류 속도</button></li>
+      <li><button type="button" class="step" data-step="3" aria-pressed="false"><span class="num">4</span>추적</button></li>
+      <li><button type="button" class="step" data-step="4" aria-pressed="true"><span class="num">5</span>최종: 속도색 잔상</button></li>
+    </ol>
+
+    <div class="compare">
+      <figure class="view">
+        <figcaption><b>원본 영상</b></figcaption>
+        <div class="well">
+          <video id="source" muted playsinline preload="auto"></video>
+        </div>
+      </figure>
+      <figure class="view view--out">
+        <figcaption><span id="out-num" class="num">5</span><b id="out-title">속도색 잔상</b></figcaption>
+        <div class="well">
+          <canvas id="out"></canvas>
+        </div>
+      </figure>
+      <p id="stage-msg" class="stage-msg">OpenCV를 불러오는 중입니다 (약 10MB, 처음 한 번)</p>
+    </div>
+
+    <section class="step-info" aria-live="polite" aria-label="선택한 단계 설명">
+      <div class="step-how">
+        <h2 class="mini-title"></h2>
+        <p class="step-para"><b>무엇인가</b> <span id="step-what"></span></p>
+        <p class="step-para"><b>이 영상에서는</b> <span id="step-how"></span></p>
+        <p id="step-limit" class="step-limit"></p>
+      </div>
+      <div class="still">
+        <h2 class="mini-title">지금까지의 잔상</h2>
+        <canvas id="still" class="still-canvas"></canvas>
+        <div class="still-actions">
+          <button id="save" class="btn btn--sm" type="button" disabled>잔상 저장</button>
+        </div>
+      </div>
+    </section>
+
+    <section class="transport" aria-label="처리 조절">
+      <div class="controls">
+        <button id="play" class="btn btn--play" type="button" aria-label="처리 시작" disabled>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path class="i-play" d="M7 4.5v15l13-7.5z"/><path class="i-pause" d="M6 4h4.5v16H6zM13.5 4H18v16h-4.5z"/></svg>
+        </button>
+        <button id="restart" class="btn" type="button" aria-label="처음부터 다시" title="처음부터 다시" disabled>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5V2L7 6l5 4V7a5 5 0 1 1-5 5H5a7 7 0 1 0 7-7z"/></svg>
+        </button>
+        <output id="clock" class="clock" aria-live="off">0 / 0 프레임</output>
+      </div>
+
+      <!-- 영상 위치: 끌면 원본 영상이 그 위치로 이동, ▶를 누르면 거기서부터 새로 처리 -->
+      <div id="seek" class="progress" role="slider" tabindex="0" aria-label="영상 위치 (프레임)"
+           aria-valuemin="0" aria-valuemax="0" aria-valuenow="0" aria-disabled="true">
+        <div id="bar" class="progress-bar"></div>
+        <div id="thumb" class="progress-thumb"></div>
+      </div>
+
+      <div class="settings">
+        <label>처리 크기
+          <select id="size">
+            <option value="320" selected>가로 320px</option>
+            <option value="480">가로 480px</option>
+            <option value="640">가로 640px</option>
+          </select>
+        </label>
+        <label class="check"><input id="shadow" type="checkbox"> 그림자 제거</label>
+      </div>
+
+      <div class="legend">
+        <span class="legend-label">속도</span>
+        <div class="ramp-box">
+          <div class="ramp" aria-hidden="true"></div>
+          <span class="ramp-labels"><span>0</span><span><span id="vmax-label">180</span> px/s 이상</span></span>
+        </div>
+        <input id="vmax" class="vmax" type="range" min="40" max="600" step="10" value="180" aria-label="빨강이 되는 속도 (px/s)">
+      </div>
+    </section>
+  </main>
+
+  <footer class="colophon">
+    <p>프레임 차분, MOG2 배경 차분, Farneback 광류, 칼만 필터·CamShift 추적 (OpenCV.js). 처리 결과는 이 컴퓨터에만 있다.</p>
+    <p class="keys">키보드: 스페이스 처리 시작·멈춤, 1~5 단계, 진행 막대에서 ←/→ 1초 이동</p>
+  </footer>
+
+  <canvas id="work" hidden></canvas>
+  <!-- OpenCV.js 와 처리 코드(motiontrace.js)는 worker.js 가 백그라운드 스레드에서 불러옴 -->
+  <script src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,16 @@
+{
+  "examples": [
+    {
+      "name": "highway",
+      "title": "고속도로",
+      "description": "실제 고속도로 감시카메라 영상 (CDnet 2014 baseline/highway, 프레임 410~1009). 사람이 칠한 정답 마스크로 채점, 차 그림자 포함.",
+      "video": "data/cdnet/highway_clip/video.mp4",
+      "gt": "data/cdnet/highway_clip/gt",
+      "gt_objects": "data/cdnet/highway_clip/gt_objects.csv",
+      "eval": {"hit_px": 10, "min_area": 40},
+      "config": {"open_ksize": 9, "mog_var_threshold": 32, "pre_blur": 5, "shadow_removal": false,
+                 "merge_ksize": 13, "vmax": 180, "stamp_every": 6, "trail_decay": 0.985},
+      "baseline": {"ref_width": 0, "vmax": 180}
+    }
+  ]
+}
